@@ -1,5 +1,5 @@
 // Nichi Studio service worker: network-first so updates to index.html show up, cache fallback for offline use.
-const CACHE = 'nichi-v14', FONTS = 'nichi-fonts';
+const CACHE = 'nichi-v20', FONTS = 'nichi-fonts';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE).catch(() => {})).then(() => self.skipWaiting()));
