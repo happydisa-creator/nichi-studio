@@ -1,13 +1,13 @@
 {
- "name": "Nichi Studio",
- "short_name": "Nichi Studio",
+ "name": "HOBONICHI",
+ "short_name": "HOBONICHI",
  "description": "Draw, journal, scrapbook, collage",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
  "orientation": "any",
- "background_color": "#fff8e9",
- "theme_color": "#5876a6",
+ "background_color": "#fbf0dc",
+ "theme_color": "#e7ae75",
  "icons": [
   {
    "src": "icon-192.png",
