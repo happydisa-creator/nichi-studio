@@ -1,5 +1,5 @@
-// Nichi Studio service worker: network-first so updates to index.html show up, cache fallback for offline use.
-const CACHE = 'nichi-v31', FONTS = 'nichi-fonts';
+// HOBONICHI service worker: network-first so updates to index.html show up, cache fallback for offline use.
+const CACHE = 'nichi-v40', FONTS = 'nichi-fonts';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE).catch(() => {})).then(() => self.skipWaiting()));
@@ -14,7 +14,7 @@ self.addEventListener('fetch', e => {
     return;
   }
   e.respondWith(
-    fetch(e.request).then(r => {
+    fetch(e.request, { cache: 'no-cache' }).then(r => {
       if (r && r.ok && new URL(e.request.url).origin === location.origin) { const cp = r.clone(); caches.open(CACHE).then(c => c.put(e.request, cp)); }
       return r;
     }).catch(() => caches.match(e.request).then(m => m || caches.match('index.html')))
