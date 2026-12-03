@@ -800,48 +800,128 @@ function exportBlob(px){
  const cv=$('#cv'),sel=C.sel,sc=C.sc,d=C.d;C.sel=null;
  cv.width=px;cv.height=Math.round(C.H*px/2000);C.sc=px/2000;C.d=1;redraw();
  return new Promise(r=>cv.toBlob(b=>{C.sc=sc;C.d=d;C.sel=sel;fit();r(b)},'image/png'))}
-function bkAnimDraw(x,W,H,sp,a,b,t,o){
- const r=o.r,w=Math.min(W-170,(H-150)*r),h=w/r,x0=(W-w)/2,y0=(H-h)/2-6,xs=W/2,hw=w/2;
- x.clearRect(0,0,W,H);x.fillStyle=o.bg;x.fillRect(0,0,W,H);
- x.save();x.shadowColor='rgba(0,0,0,.35)';x.shadowBlur=30;x.shadowOffsetY=12;x.fillStyle=o.cc;x.beginPath();x.roundRect(x0-18,y0-10,w+36,h+20,16);x.fill();x.restore();
- x.fillStyle='rgba(0,0,0,.14)';x.beginPath();x.roundRect(x0-18,y0-10,18,h+20,[16,0,0,16]);x.fill();
- [4,3,2,1].forEach(k=>{x.fillStyle=k%2?'#f3ebdd':'#e9dfce';x.fillRect(xs,y0+k*1.5,hw+k*3.2,h);});
- const half=(img,side,dx,dw)=>{const sw=img.width/2;x.drawImage(img,side*sw,0,sw,img.height,dx,y0,dw,h)};
- const A=sp[a],B=b!=null?sp[b]:null;
- half(A,0,x0,hw);
- if(B&&t>0)half(B,1,xs,hw);else half(A,1,xs,hw);
- if(B&&t>0&&t<1){
-  const e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2,c=Math.cos(Math.PI*e),lw=hw*Math.abs(c),sh=Math.sin(Math.PI*e);
-  const gr=x.createLinearGradient(xs,0,xs+hw,0);gr.addColorStop(0,'rgba(0,0,0,'+(.22*sh)+')');gr.addColorStop(.6,'rgba(0,0,0,0)');x.fillStyle=gr;
-  if(c>=0){x.fillRect(xs,y0,hw,h)}else{x.fillRect(xs,y0,hw,h)}
-  x.save();x.shadowColor='rgba(0,0,0,.3)';x.shadowBlur=18;
-  if(c>=0){half(A,1,xs,lw)}else{half(B,0,xs-lw,lw)}
-  x.restore();
-  x.fillStyle='rgba(0,0,0,'+(.16*sh)+')';x.fillRect(c>=0?xs:xs-lw,y0,lw,h)}
- const gg=x.createLinearGradient(xs-16,0,xs+16,0);gg.addColorStop(0,'rgba(0,0,0,0)');gg.addColorStop(.5,'rgba(0,0,0,.2)');gg.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=gg;x.fillRect(xs-16,y0,32,h)}
+/* ---- canvas replica of the in-app book: closed cover -> opening -> page turns -> closing ---- */
+const baR=d=>d*Math.PI/180;
+function baXf(v,ops){let[x,y,z]=v;for(let i=ops.length-1;i>=0;i--){const o=ops[i],a=baR(o[1]),c=Math.cos(a),s=Math.sin(a);
+ if(o[0]==='tz')z+=o[1];else if(o[0]==='sy')y+=x*Math.tan(a);else if(o[0]==='rx'){const Y=y*c-z*s;z=y*s+z*c;y=Y}else if(o[0]==='ry'){const X=x*c+z*s;z=-x*s+z*c;x=X}}return[x,y,z]}
+function baTri(x,img,p0,p1,p2,t0,t1,t2){
+ const cx=(p0[0]+p1[0]+p2[0])/3,cy=(p0[1]+p1[1]+p2[1])/3,ex=p=>{const dx=p[0]-cx,dy=p[1]-cy,l=Math.hypot(dx,dy)||1;return[p[0]+dx/l*.7,p[1]+dy/l*.7]};
+ const q0=ex(p0),q1=ex(p1),q2=ex(p2);x.save();x.beginPath();x.moveTo(q0[0],q0[1]);x.lineTo(q1[0],q1[1]);x.lineTo(q2[0],q2[1]);x.closePath();x.clip();
+ const d=(t1[0]-t0[0])*(t2[1]-t0[1])-(t2[0]-t0[0])*(t1[1]-t0[1]);if(!d){x.restore();return}
+ const a=((p1[0]-p0[0])*(t2[1]-t0[1])-(p2[0]-p0[0])*(t1[1]-t0[1]))/d,c=((p2[0]-p0[0])*(t1[0]-t0[0])-(p1[0]-p0[0])*(t2[0]-t0[0]))/d,
+ b=((p1[1]-p0[1])*(t2[1]-t0[1])-(p2[1]-p0[1])*(t1[1]-t0[1]))/d,dd=((p2[1]-p0[1])*(t1[0]-t0[0])-(p1[1]-p0[1])*(t2[0]-t0[0]))/d;
+ x.transform(a,b,c,dd,p0[0]-a*t0[0]-c*t0[1],p0[1]-b*t0[0]-dd*t0[1]);x.drawImage(img,0,0);x.restore()}
+/* one flat rectangle (x0..x1 along the leaf, full height) moved by CSS-style ops, then projected */
+function baItem(F,ops,x0,x1,h,fa,fb,shF,shB){
+ const loc=[[x0,-h/2],[x1,-h/2],[x1,h/2],[x0,h/2]],pr=loc.map(p=>{const q=baXf([p[0],p[1],0],ops),s=F.d/(F.d-q[2]);return[q[0]*s,q[1]*s,q[2]]});
+ const P=pr.map(p=>F.post(p[0],p[1])),z=(pr[0][2]+pr[1][2]+pr[2][2]+pr[3][2])/4;
+ let ar=0;for(let i=0;i<4;i++){const a=P[i],b=P[(i+1)%4];ar+=a[0]*b[1]-b[0]*a[1]}const fr=ar>0,f=fr?fa:fb,sh=fr?shF:shB;
+ return{z,draw(x){
+  if(f.img){x.fillStyle=f.under||'#fdf6e8';x.beginPath();x.moveTo(P[0][0],P[0][1]);for(let i=1;i<4;i++)x.lineTo(P[i][0],P[i][1]);x.closePath();x.fill();const N=10,M=2,I=f.img,tw=f.sw,th=f.sh,pt=(u,v)=>{const q=baXf([x0+(x1-x0)*u,(v-.5)*h,0],ops),s=F.d/(F.d-q[2]);return F.post(q[0]*s,q[1]*s)};
+   const tp=(u,v)=>[f.sx+tw*(fr?u:1-u),f.sy+th*v];
+   for(let i=0;i<N;i++)for(let j=0;j<M;j++){const u0=i/N,u1=(i+1)/N,v0=j/M,v1=(j+1)/M,a=pt(u0,v0),b=pt(u1,v0),c=pt(u1,v1),d=pt(u0,v1);
+    baTri(x,I,a,b,c,tp(u0,v0),tp(u1,v0),tp(u1,v1));baTri(x,I,a,c,d,tp(u0,v0),tp(u1,v1),tp(u0,v1))}}
+  else{x.fillStyle=f.col||'#fdf6e8';x.beginPath();x.moveTo(P[0][0],P[0][1]);for(let i=1;i<4;i++)x.lineTo(P[i][0],P[i][1]);x.closePath();x.fill()}
+  if(sh>0.004){x.fillStyle='rgba(59,35,32,'+Math.min(1,sh)+')';x.beginPath();x.moveTo(P[0][0],P[0][1]);for(let i=1;i<4;i++)x.lineTo(P[i][0],P[i][1]);x.closePath();x.fill()}
+  x.strokeStyle='rgba(70,45,38,.16)';x.lineWidth=1;x.beginPath();x.moveTo(P[0][0],P[0][1]);for(let i=1;i<4;i++)x.lineTo(P[i][0],P[i][1]);x.closePath();x.stroke()}}}
+const baHalf=(sp,side)=>({img:sp,sx:side*sp.width/2,sy:0,sw:sp.width/2,sh:sp.height});
+const baK=t=>Math.max(0,Math.min(1,t)),baE=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+function baLeafA(p,start,len,amp){const u=(p-start)/len;if(u<=0)return 0;if(u<1)return baE(u);const w=u-1;return 1-(amp/180)*Math.exp(-7*w)*Math.abs(Math.sin(12*w))}
+/* the opening / closing of the cover, mirrors fxRender() */
+function baFx(x,G,p,cover,spA){
+ const{W,H,w,h,k}=G,K=baK,N=12;
+ let y=0,sx=1,sy=1,rz=0,air=0;
+ if(p<.05){y=3*Math.sin(Math.PI/2*p/.05);sy=1-.015*(p/.05)}
+ else if(p<.22){const t=(p-.05)/.17;air=Math.sin(Math.PI*t);y=3*(1-t)-18*air;sy=.985+.045*air;sx=1-.012*air;rz=-1.5*air}
+ else if(p<.32){const t=(p-.22)/.1,q=Math.sin(Math.PI*t)*(1-t);sx=1+.03*q;sy=1-.035*q;y=1.5*q}
+ const sc=baLeafA(p,.06,.5,9),sL=baLeafA(p,.25,.5,5),sp=[...Array(N).keys()].map(i=>sc+(sL-sc)*(i+1)/N);
+ const m=K((p-.3)/.65),mv=.5-.5*Math.cos(Math.PI*m),tau=8*mv;
+ const sU=G.s0+(1-G.s0)*mv,spX=W/2-.5*w*sU*(1-mv),spY=H/2;
+ const ox=.5*w,oy=h/2;
+ const F={d:2200*k,post:(X,Y)=>{let dx=X-ox,dy=Y-oy;dx*=sx;dy*=sy;const c=Math.cos(baR(rz)),s=Math.sin(baR(rz));const rx=dx*c-dy*s,ry=dx*s+dy*c;return[spX+sU*(rx+ox),spY+sU*(ry+oy+y*k)]}};
+ /* backdrop + shadow */
+ x.fillStyle=G.bg;x.fillRect(0,0,W,H);
+ {const t=K(sc),u=1-air*.15;x.save();x.globalAlpha=.7*(1-air*.55);x.fillStyle='rgba(30,15,10,.6)';x.filter='blur('+(9*k*sU)+'px)';
+  x.beginPath();x.ellipse(spX+sU*w*.5*(1-t),spY+sU*(h*.5+h*.03),sU*w*(.5+.5*t)*.95*u,sU*h*.055*u,0,0,7);x.fill();x.restore()}
+ {const o=K((sc-.85)/.15);if(o>0){x.save();x.globalAlpha=o;x.shadowColor='rgba(0,0,0,.35)';x.shadowBlur=26*k;x.shadowOffsetY=12*k;x.fillStyle=G.cc;x.beginPath();x.roundRect(W/2-w-18*k,H/2-h/2-10*k,2*w+36*k,h+22*k,14*k);x.fill();x.restore()}}
+ const items=[];
+ const leaf=(ops0,s,z,sk,lift,sway,fa,fb)=>{const a=tau+s*(180-2*tau),wv=Math.sin(Math.PI*K(s));
+  return baItem(F,[['ry',-a],['rx',sway*wv],['sy',-sk*wv],['tz',(z+lift*wv)*k]],0,w,h,fa,fb,s<.5?Math.min(.16,wv*.25):0,s>.5?Math.min(.14,wv*.2):0)};
+ /* right-hand base page (+ the dark block that hides it while closed) */
+ const blk=1-K(sc*5);const baseR=baItem(F,[['ry',-tau]],0,w,h,baHalf(spA,1),{col:'#fdf6e8'},blk*.9,0);baseR.z=-1e3;items.push(baseR);
+ items.push(leaf(0,sc,3.6,2,16,0,{img:cover,sx:0,sy:0,sw:cover.width,sh:cover.height,under:cover.under},{col:'#fdf6e8'}));
+ for(let i=0;i<N;i++){const fb=i===N-1?baHalf(spA,0):{col:'#fdf6e8'};items.push(leaf(0,sp[i],3-i*.19,3+i*.12,10+i*.6,(i%2?-1:1)*(1.5+i*.15),{col:'#fdf6e8'},fb))}
+ items.sort((a,b)=>a.z-b.z);
+ items.forEach(it=>it.draw(x));
+ }
+/* a page turn, mirrors bkSet() */
+function baTurn(x,G,u,spA,spB,paper){
+ const{W,H,w,h,k}=G,T=8,sh=Math.sin(Math.PI*u),a=T+u*(180-2*T),spX=W/2,spY=H/2;
+ const F={d:4*w,post:(X,Y)=>[spX+X,spY+Y]};
+ x.fillStyle=G.bg;x.fillRect(0,0,W,H);
+ /* board and the stacks of pages that peek out at both sides */
+ x.save();x.shadowColor='rgba(0,0,0,.35)';x.shadowBlur=26*k;x.shadowOffsetY=12*k;x.fillStyle=G.cc;x.beginPath();x.roundRect(spX-w-18*k,spY-h/2-10*k,2*w+36*k,h+22*k,14*k);x.fill();x.restore();
+ x.fillStyle='rgba(0,0,0,.12)';x.beginPath();x.roundRect(spX-w-18*k,spY-h/2-10*k,16*k,h+22*k,[14*k,0,0,14*k]);x.fill();
+ for(let j=(G.pv||0);j>=1;j--){x.fillStyle=j%2?'#f1e8d8':'#e8dcc8';x.beginPath();x.roundRect(spX-w-j*5*k-6*k,spY-h/2+j*4*k,w+6*k,h-j*8*k,[8*k,0,0,8*k]);x.fill()}
+ for(let j=(G.nx||0);j>=1;j--){x.fillStyle=j%2?'#f1e8d8':'#e8dcc8';x.beginPath();x.roundRect(spX,spY-h/2+j*4*k,w+j*5*k+6*k,h-j*8*k,[0,8*k,8*k,0]);x.fill()}
+ const items=[];
+ items.push(baItem(F,[['ry',T]],-w,0,h,baHalf(spA,0),baHalf(spA,0),0,0));
+ items.push(baItem(F,[['ry',-T]],0,w,h,baHalf(u>0?spB:spA,1),{col:'#fdf6e8'},.1*sh,0));
+ items[0].z=-5;items[1].z=-5;
+ if(u>0)items.push(baItem(F,[['ry',-a],['sy',-2*sh],['tz',14*sh*k]],0,w,h,baHalf(spA,1),baHalf(spB,0),u<.5?sh*.35:0,u>.5?sh*.35:0));
+ items.sort((a,b)=>a.z-b.z);items.forEach(it=>it.draw(x))}
+
+/* the front of the book, drawn the same way the cover card is built (cvInner) */
+async function baCover(n,cw,ch){
+ const c=n.cover,cv=document.createElement('canvas');cv.width=cw;cv.height=ch;const x=cv.getContext('2d'),u=cw/150;
+ x.save();x.beginPath();x.roundRect(0,0,cw,ch,[6*u,14*u,14*u,6*u]);x.clip();
+ const ld=src=>new Promise(r=>{if(!src){r(null);return}const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src});
+ const bg=(c&&c.bg&&c.bg[0])||(n.c&&n.c[0])||'#fad6d3',im=c&&c.img?await ld(c.img):null;
+ if(im){const s=Math.max(cw/im.naturalWidth,ch/im.naturalHeight),w=im.naturalWidth*s,h=im.naturalHeight*s;x.drawImage(im,(cw-w)/2,(ch-h)/2,w,h)}else{x.fillStyle=bg;x.fillRect(0,0,cw,ch)}
+ x.fillStyle=c?(c.spine||'#f28aa1'):'rgba(60,35,30,.10)';x.fillRect(0,0,cw*.11,ch);x.fillStyle='rgba(0,0,0,.08)';x.fillRect(cw*.11-3*u,0,3*u,ch);
+ if(!im&&c&&c.sk){const sk=await ld(skSrc(c.sk));if(sk){const s=Math.min(cw*.6/sk.naturalWidth,ch*.6/sk.naturalHeight),w=sk.naturalWidth*s,h=sk.naturalHeight*s;x.drawImage(sk,(cw-w)/2,(ch-h)/2,w,h)}}
+ if(c&&c.plq){const ff=c.ff?fam(c.ff):"'Caveat',cursive",fs=17*u,col=tcEff(n,c)==='dark'?'#4b2f25':'#fffaf0';
+  try{await document.fonts.load(fs+'px '+ff)}catch(e){}
+  x.font=fs+'px '+ff;x.fillStyle=col;x.textAlign='center';x.textBaseline='alphabetic';if(im){x.shadowColor='rgba(0,0,0,.5)';x.shadowBlur=5*u;x.shadowOffsetY=u}
+  const bw=cw*.73,cx=cw*(.18+.365),words=String(n.t||'').split(/\s+/),lines=[];let cur='';
+  words.forEach(wd=>{const t=cur?cur+' '+wd:wd;if(x.measureText(t).width>bw&&cur){lines.push(cur);cur=wd}else cur=t});if(cur)lines.push(cur);
+  const lh=fs*1.1,bottom=ch*(1-.11),top=bottom-lines.length*lh;
+  lines.forEach((l,i)=>x.fillText(l,cx,top+(i+1)*lh-fs*.22))}
+ cv.under=bg;x.restore();return cv}
 async function exportAnim(){
  const mt=['video/webm;codecs=vp9','video/webm','video/mp4'].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t)),n=C.nb.pages.length;
  const cv=document.createElement('canvas');
  if(!mt||!cv.captureStream){toast('Browser ini belum mendukung rekam animasi');return}
- if(n<2){toast('Tambah minimal 2 halaman untuk membuat animasi');return}
+ if(n<1){return}
  if(C.flip||C.rec)return;
- const nb=C.nb,g=nb.cfg||{w:1080,h:1440},r=2*g.w/g.h,W=1280,H=720,x=cv.getContext('2d');cv.width=W;cv.height=H;
- const pw=Math.round(Math.min(W-170,(H-150)*r)*1.3),sp=[];
+ const nb=C.nb,g=nb.cfg||{w:1080,h:1440},pa=g.w/g.h,W=1280,H=720,x=cv.getContext('2d');cv.width=W;cv.height=H;
  C.rec=1;C.sel=null;toast('Merekam animasi buku, tetap di layar ini ya…');
- try{await preloadUp(nb);for(let i=0;i<n;i++){sp.push(spCanvas(nb,i,pw));await new Promise(q=>setTimeout(q,0))}}catch(e){C.rec=0;toast('Gagal menyiapkan halaman');return}
- const cs=getComputedStyle(document.documentElement),bg=(cs.getPropertyValue('--st')||'#83513e').trim()||'#83513e',cc=(nb.cover&&!nb.cover.img&&nb.cover.bg&&nb.cover.bg[0])||(nb.c&&nb.c[0])||'#fad6d3';
- const o={r,bg,cc},rec=new MediaRecorder(cv.captureStream(30),{mimeType:mt,videoBitsPerSecond:5e6}),ch=[],stopped=new Promise(q=>rec.onstop=q);
+ let sp=[],cover;
+ const G={W,H,bg:'#83513e',cc:'#fad6d3'};
+ try{await preloadUp(nb);
+  const sw=Math.min(W-200,(H-190)*2*pa),w=sw/2,h=w/pa;Object.assign(G,{w,h,k:w/230,s0:.8});
+  for(let i=0;i<n;i++){sp.push(spCanvas(nb,i,Math.round(sw*1.4)));await new Promise(q=>setTimeout(q,0))}
+  cover=await baCover(nb,Math.round(w*1.6),Math.round(h*1.6))}catch(e){C.rec=0;toast('Gagal menyiapkan halaman');return}
+ const cs=getComputedStyle(document.documentElement);G.bg=(cs.getPropertyValue('--st')||'#83513e').trim()||'#83513e';G.cc=(nb.cover&&!nb.cover.img&&nb.cover.bg&&nb.cover.bg[0])||(nb.c&&nb.c[0])||'#fad6d3';
+ const rec=new MediaRecorder(cv.captureStream(30),{mimeType:mt,videoBitsPerSecond:6e6}),ch=[],stopped=new Promise(q=>rec.onstop=q);
  rec.ondataavailable=e=>{if(e.data.size)ch.push(e.data)};
- const seg=[];seg.push([0,null,1100]);for(let i=0;i<n-1;i++){seg.push([i,i+1,1000]);seg.push([i+1,null,i+1===n-1?1600:900])}
- bkAnimDraw(x,W,H,sp,0,null,0,o);rec.start();
- for(const [a,b,d] of seg){const t0=performance.now();await new Promise(q=>{const f=()=>{const t=Math.min(1,(performance.now()-t0)/d);bkAnimDraw(x,W,H,sp,a,b,b!=null?t:0,o);t<1?requestAnimationFrame(f):q()};requestAnimationFrame(f)})}
+ const run=(d,f)=>new Promise(q=>{const t0=performance.now(),step=()=>{const t=Math.min(1,(performance.now()-t0)/d);f(t);t<1?requestAnimationFrame(step):q()};requestAnimationFrame(step)});
+ const hold=(d,f)=>run(d,()=>f());
+ const fx=(p)=>baFx(x,G,p,cover,sp[0]),fxEnd=(p)=>baFx(x,G,p,cover,sp[n-1]);
+ const stat=(i)=>{G.pv=Math.min(i,4);G.nx=Math.min(n-1-i,4);baTurn(x,G,0,sp[i],null)};
+ fx(0);rec.start();
+ await hold(1000,()=>fx(0));
+ await run(1700,t=>fx(t));
+ for(let i=0;i<n-1;i++){G.pv=Math.min(i,4);G.nx=Math.min(n-1-i,4);await hold(i?900:1100,()=>stat(i));await run(780,t=>{const e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;baTurn(x,G,e,sp[i],sp[i+1])})}
+ await hold(1300,()=>stat(n-1));
+ await run(1200,t=>fxEnd(1-t));await hold(900,()=>fxEnd(0));
  rec.stop();await stopped;C.rec=0;
  dl(slug()+(mt.includes('mp4')?'.mp4':'.webm'),new Blob(ch,{type:mt}));toast('Animasi tersimpan')}
 function moreOpen(){
  if($('.ov'))return;
  sheet(`<div class="bar"><b class="t">${ic('more')} More</b><button class="ic" data-a="cx" aria-label="Tutup">${ic('close')}</button></div>
  <button class="mrow" data-a="xpng">${ic('image')}<span><b>Export gambar (PNG)</b><small>Halaman buku yang sedang dibuka</small></span></button>
- <button class="mrow" data-a="xanim">${ic('film')}<span><b>Export animasi (video)</b><small>Semua halaman, tampil seperti buku yang dibuka dan dibalik</small></span></button>
+ <button class="mrow" data-a="xanim">${ic('film')}<span><b>Export animasi (video)</b><small>Dari buku tertutup, terbuka, membalik semua halaman, lalu menutup</small></span></button>
  <button class="mrow" data-a="cvr">${ic('book')}<span><b>Cover buku</b><small>Warna, foto, stiker, dan judul sendiri</small></span></button>`)}
 const CVP=[['#f6dfb3','#f6dfb3'],['#fad6d3','#fad6d3'],['#f28aa1','#f28aa1'],['#e7ae75','#e7ae75'],['#83513e','#83513e'],['#fdf6e8','#fdf6e8']];
 let CVN=null;
