@@ -800,23 +800,48 @@ function exportBlob(px){
  const cv=$('#cv'),sel=C.sel,sc=C.sc,d=C.d;C.sel=null;
  cv.width=px;cv.height=Math.round(C.H*px/2000);C.sc=px/2000;C.d=1;redraw();
  return new Promise(r=>cv.toBlob(b=>{C.sc=sc;C.d=d;C.sel=sel;fit();r(b)},'image/png'))}
+function bkAnimDraw(x,W,H,sp,a,b,t,o){
+ const r=o.r,w=Math.min(W-170,(H-150)*r),h=w/r,x0=(W-w)/2,y0=(H-h)/2-6,xs=W/2,hw=w/2;
+ x.clearRect(0,0,W,H);x.fillStyle=o.bg;x.fillRect(0,0,W,H);
+ x.save();x.shadowColor='rgba(0,0,0,.35)';x.shadowBlur=30;x.shadowOffsetY=12;x.fillStyle=o.cc;x.beginPath();x.roundRect(x0-18,y0-10,w+36,h+20,16);x.fill();x.restore();
+ x.fillStyle='rgba(0,0,0,.14)';x.beginPath();x.roundRect(x0-18,y0-10,18,h+20,[16,0,0,16]);x.fill();
+ [4,3,2,1].forEach(k=>{x.fillStyle=k%2?'#f3ebdd':'#e9dfce';x.fillRect(xs,y0+k*1.5,hw+k*3.2,h);});
+ const half=(img,side,dx,dw)=>{const sw=img.width/2;x.drawImage(img,side*sw,0,sw,img.height,dx,y0,dw,h)};
+ const A=sp[a],B=b!=null?sp[b]:null;
+ half(A,0,x0,hw);
+ if(B&&t>0)half(B,1,xs,hw);else half(A,1,xs,hw);
+ if(B&&t>0&&t<1){
+  const e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2,c=Math.cos(Math.PI*e),lw=hw*Math.abs(c),sh=Math.sin(Math.PI*e);
+  const gr=x.createLinearGradient(xs,0,xs+hw,0);gr.addColorStop(0,'rgba(0,0,0,'+(.22*sh)+')');gr.addColorStop(.6,'rgba(0,0,0,0)');x.fillStyle=gr;
+  if(c>=0){x.fillRect(xs,y0,hw,h)}else{x.fillRect(xs,y0,hw,h)}
+  x.save();x.shadowColor='rgba(0,0,0,.3)';x.shadowBlur=18;
+  if(c>=0){half(A,1,xs,lw)}else{half(B,0,xs-lw,lw)}
+  x.restore();
+  x.fillStyle='rgba(0,0,0,'+(.16*sh)+')';x.fillRect(c>=0?xs:xs-lw,y0,lw,h)}
+ const gg=x.createLinearGradient(xs-16,0,xs+16,0);gg.addColorStop(0,'rgba(0,0,0,0)');gg.addColorStop(.5,'rgba(0,0,0,.2)');gg.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=gg;x.fillRect(xs-16,y0,32,h)}
 async function exportAnim(){
- const cv=$('#cv'),mt=['video/webm;codecs=vp9','video/webm','video/mp4'].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t)),n=C.nb.pages.length;
+ const mt=['video/webm;codecs=vp9','video/webm','video/mp4'].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t)),n=C.nb.pages.length;
+ const cv=document.createElement('canvas');
  if(!mt||!cv.captureStream){toast('Browser ini belum mendukung rekam animasi');return}
  if(n<2){toast('Tambah minimal 2 halaman untuk membuat animasi');return}
  if(C.flip||C.rec)return;
- const start=C.i,sleep=ms=>new Promise(r=>setTimeout(r,ms)),fl=i=>new Promise(r=>flip(i,0,r));
- C.rec=1;C.sel=null;loadPage(0);redraw();uiPage();
- const rec=new MediaRecorder(cv.captureStream(30),{mimeType:mt,videoBitsPerSecond:4e6}),ch=[],stopped=new Promise(r=>rec.onstop=r);
- rec.ondataavailable=e=>{if(e.data.size)ch.push(e.data)};rec.start();toast('Merekam animasi, mohon tunggu…');
- await sleep(900);for(let i=1;i<n;i++){await fl(i);await sleep(900)}
- rec.stop();await stopped;C.rec=0;loadPage(start);render();
- dl(slug()+(mt.includes('mp4')?'.mp4':'.webm'),new Blob(ch,{type:mt}))}
+ const nb=C.nb,g=nb.cfg||{w:1080,h:1440},r=2*g.w/g.h,W=1280,H=720,x=cv.getContext('2d');cv.width=W;cv.height=H;
+ const pw=Math.round(Math.min(W-170,(H-150)*r)*1.3),sp=[];
+ C.rec=1;C.sel=null;toast('Merekam animasi buku, tetap di layar ini ya…');
+ try{for(let i=0;i<n;i++){sp.push(spCanvas(nb,i,pw));await new Promise(q=>setTimeout(q,0))}}catch(e){C.rec=0;toast('Gagal menyiapkan halaman');return}
+ const cs=getComputedStyle(document.documentElement),bg=(cs.getPropertyValue('--st')||'#83513e').trim()||'#83513e',cc=(nb.cover&&!nb.cover.img&&nb.cover.bg&&nb.cover.bg[0])||(nb.c&&nb.c[0])||'#fad6d3';
+ const o={r,bg,cc},rec=new MediaRecorder(cv.captureStream(30),{mimeType:mt,videoBitsPerSecond:5e6}),ch=[],stopped=new Promise(q=>rec.onstop=q);
+ rec.ondataavailable=e=>{if(e.data.size)ch.push(e.data)};
+ const seg=[];seg.push([0,null,1100]);for(let i=0;i<n-1;i++){seg.push([i,i+1,1000]);seg.push([i+1,null,i+1===n-1?1600:900])}
+ bkAnimDraw(x,W,H,sp,0,null,0,o);rec.start();
+ for(const [a,b,d] of seg){const t0=performance.now();await new Promise(q=>{const f=()=>{const t=Math.min(1,(performance.now()-t0)/d);bkAnimDraw(x,W,H,sp,a,b,b!=null?t:0,o);t<1?requestAnimationFrame(f):q()};requestAnimationFrame(f)})}
+ rec.stop();await stopped;C.rec=0;
+ dl(slug()+(mt.includes('mp4')?'.mp4':'.webm'),new Blob(ch,{type:mt}));toast('Animasi tersimpan')}
 function moreOpen(){
  if($('.ov'))return;
  sheet(`<div class="bar"><b class="t">${ic('more')} More</b><button class="ic" data-a="cx" aria-label="Tutup">${ic('close')}</button></div>
  <button class="mrow" data-a="xpng">${ic('image')}<span><b>Export gambar (PNG)</b><small>Halaman buku yang sedang dibuka</small></span></button>
- <button class="mrow" data-a="xanim">${ic('film')}<span><b>Export animasi (video)</b><small>Semua halaman, dengan efek membalik halaman</small></span></button>
+ <button class="mrow" data-a="xanim">${ic('film')}<span><b>Export animasi (video)</b><small>Semua halaman, tampil seperti buku yang dibuka dan dibalik</small></span></button>
  <button class="mrow" data-a="cvr">${ic('book')}<span><b>Cover buku</b><small>Warna, foto, stiker, dan judul sendiri</small></span></button>`)}
 const CVP=[['#f6dfb3','#f6dfb3'],['#fad6d3','#fad6d3'],['#f28aa1','#f28aa1'],['#e7ae75','#e7ae75'],['#83513e','#83513e'],['#fdf6e8','#fdf6e8']];
 let CVN=null;
