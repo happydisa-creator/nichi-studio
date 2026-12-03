@@ -828,7 +828,7 @@ async function exportAnim(){
  const nb=C.nb,g=nb.cfg||{w:1080,h:1440},r=2*g.w/g.h,W=1280,H=720,x=cv.getContext('2d');cv.width=W;cv.height=H;
  const pw=Math.round(Math.min(W-170,(H-150)*r)*1.3),sp=[];
  C.rec=1;C.sel=null;toast('Merekam animasi buku, tetap di layar ini ya…');
- try{for(let i=0;i<n;i++){sp.push(spCanvas(nb,i,pw));await new Promise(q=>setTimeout(q,0))}}catch(e){C.rec=0;toast('Gagal menyiapkan halaman');return}
+ try{await preloadUp(nb);for(let i=0;i<n;i++){sp.push(spCanvas(nb,i,pw));await new Promise(q=>setTimeout(q,0))}}catch(e){C.rec=0;toast('Gagal menyiapkan halaman');return}
  const cs=getComputedStyle(document.documentElement),bg=(cs.getPropertyValue('--st')||'#83513e').trim()||'#83513e',cc=(nb.cover&&!nb.cover.img&&nb.cover.bg&&nb.cover.bg[0])||(nb.c&&nb.c[0])||'#fad6d3';
  const o={r,bg,cc},rec=new MediaRecorder(cv.captureStream(30),{mimeType:mt,videoBitsPerSecond:5e6}),ch=[],stopped=new Promise(q=>rec.onstop=q);
  rec.ondataavailable=e=>{if(e.data.size)ch.push(e.data)};
@@ -919,6 +919,7 @@ function gestures(){
   if(e.ctrlKey||e.metaKey)zoomAt(e.clientX,e.clientY,(C.z||1)*Math.exp(-e.deltaY*.01));
   else{C.px=(C.px||0)-e.deltaX;C.py=(C.py||0)-e.deltaY;applyView()}},{passive:false})}
 const UP={};
+function preloadUp(nb){const ps=[];nb.pages.forEach(P=>(P.stk||[]).forEach(s=>{if(s.k==='photo'&&s.src){const m=getUp(s);if(!(m.complete&&m.naturalWidth))ps.push(new Promise(r=>{m.addEventListener('load',r,{once:true});m.addEventListener('error',r,{once:true})}))}}));return Promise.race([Promise.all(ps),new Promise(r=>setTimeout(r,8000))])}
 function getUp(s){if(!UP[s.u]){const i=new Image();i.onload=()=>{if(S.v==='canvas'&&C)redraw();else if(S.v==='book')bkPaint()};i.src=s.src;UP[s.u]=i}return UP[s.u]}
 function dims(s){const a=s.ar||1;return a>=1?[s.z,s.z/a]:[s.z*a,s.z]}
 function importImg(f){
@@ -969,7 +970,7 @@ const A={
  bkadd:()=>{C.nb.pages.push(newPg());S.pg=C.nb.pages.length-1;S.bm='rail';save();render()},
  bkdel:()=>{const n=C.nb;if(n.pages.length<2){toast('Buku harus punya minimal satu halaman');return}
   if(S.bdel===S.pg){n.pages.splice(S.pg,1);S.pg=Math.min(S.pg,n.pages.length-1);S.bdel=-1;save();render()}else{S.bdel=S.pg;const x=$('#bkDel');if(x){x.innerHTML=ic('check');x.classList.add('warn')}}},
- bkexp:async()=>{const n=C.nb,cv=spCanvas(n,S.pg,2000),b=await new Promise(r=>cv.toBlob(r,'image/png'));dl(slug()+'-'+(S.pg+1)+'.png',b)},shopen:()=>openFx(S.cur),shdel:()=>{A.del(S.cur)},back:()=>{if(S.v==='canvas')toBook();else closeFx()},
+ bkexp:async()=>{const n=C.nb;await preloadUp(n);const cv=spCanvas(n,S.pg,2000),b=await new Promise(r=>cv.toBlob(r,'image/png'));dl(slug()+'-'+(S.pg+1)+'.png',b)},shopen:()=>openFx(S.cur),shdel:()=>{A.del(S.cur)},back:()=>{if(S.v==='canvas')toBook();else closeFx()},
  size:v=>{if(v==='c')NP.cs=1;else{NP.cs=0;NP.si=+v;const s=SIZES[+v];if(s[2]>s[3])NP.or='L';else if(s[2]<s[3])NP.or='P'}render()},
  paper:v=>{NP.pi=(NP.pi+ +v+5)%5;render()},bg:v=>{NP.bi=+v;render()},tg:v=>{NP.g=v;render()},
  tpl:v=>{NP.ti=NP.ti==v?-1:+v;if(NP.ti>=0)NP.pi=Math.max(0,PAPERS.findIndex(p=>p[0]===TPL[NP.ti][5]));render()},
