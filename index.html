@@ -814,15 +814,16 @@ function baTri(x,img,p0,p1,p2,t0,t1,t2){
 function baGL(W,H){
  const c=document.createElement('canvas');c.width=W;c.height=H;let gl=null;try{gl=c.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:true,preserveDrawingBuffer:true})}catch(e){}if(!gl)return null;
  const sh=(t,q)=>{const o=gl.createShader(t);gl.shaderSource(o,q);gl.compileShader(o);return o},pr=gl.createProgram();
- gl.attachShader(pr,sh(gl.VERTEX_SHADER,'attribute vec3 a;attribute vec2 t;varying vec2 v;void main(){v=t;gl_Position=vec4(a.xy*a.z,0.0,a.z);}'));
- gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,'precision mediump float;varying vec2 v;uniform sampler2D s;uniform vec4 col;uniform float ut;void main(){vec4 c=ut>.5?texture2D(s,v):col;gl_FragColor=vec4(c.rgb*c.a,c.a);}'));
+ gl.attachShader(pr,sh(gl.VERTEX_SHADER,'attribute vec3 a;attribute vec2 t;attribute vec2 k;varying vec2 v;varying vec2 q;void main(){v=t;q=k;gl_Position=vec4(a.xy*a.z,0.0,a.z);}'));
+ gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,'precision mediump float;varying vec2 v;varying vec2 q;uniform sampler2D s;uniform vec4 col;uniform float ut;uniform vec2 sz;uniform float r;uniform float sd;void main(){vec4 c=ut>.5?texture2D(s,v):col;float m=1.0;if(r>0.0){vec2 p=q*sz;float dx=sd>0.0?sz.x-p.x:p.x;float dy=min(p.y,sz.y-p.y);vec2 e=vec2(r-dx,r-dy);float d=length(max(e,0.0))-r;m=clamp(0.5-d,0.0,1.0);}float al=c.a*m;gl_FragColor=vec4(c.rgb*al,al);}'));
  gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))return null;gl.useProgram(pr);
- gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());const la=gl.getAttribLocation(pr,'a'),lt=gl.getAttribLocation(pr,'t');
- gl.enableVertexAttribArray(la);gl.enableVertexAttribArray(lt);gl.vertexAttribPointer(la,3,gl.FLOAT,false,20,0);gl.vertexAttribPointer(lt,2,gl.FLOAT,false,20,12);
+ gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());const la=gl.getAttribLocation(pr,'a'),lt=gl.getAttribLocation(pr,'t'),lk=gl.getAttribLocation(pr,'k');
+ gl.enableVertexAttribArray(la);gl.enableVertexAttribArray(lt);gl.enableVertexAttribArray(lk);gl.vertexAttribPointer(la,3,gl.FLOAT,false,28,0);gl.vertexAttribPointer(lt,2,gl.FLOAT,false,28,12);gl.vertexAttribPointer(lk,2,gl.FLOAT,false,28,20);
  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.viewport(0,0,W,H);
- const tx=new WeakMap(),uc=gl.getUniformLocation(pr,'col'),ut=gl.getUniformLocation(pr,'ut'),d=new Float32Array(20);
+ const tx=new WeakMap(),uc=gl.getUniformLocation(pr,'col'),ut=gl.getUniformLocation(pr,'ut'),usz=gl.getUniformLocation(pr,'sz'),ur=gl.getUniformLocation(pr,'r'),usd=gl.getUniformLocation(pr,'sd'),d=new Float32Array(28),QC=[[0,0],[1,0],[1,1],[0,1]];
  return{canvas:c,clear(){gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT)},
-  quad(P,Wv,tc,img,col,line){for(let i=0;i<4;i++){d[i*5]=P[i][0]/W*2-1;d[i*5+1]=1-P[i][1]/H*2;d[i*5+2]=Wv[i];d[i*5+3]=tc[i][0];d[i*5+4]=tc[i][1]}
+  quad(P,Wv,tc,img,col,line,rd){for(let i=0;i<4;i++){d[i*7]=P[i][0]/W*2-1;d[i*7+1]=1-P[i][1]/H*2;d[i*7+2]=Wv[i];d[i*7+3]=tc[i][0];d[i*7+4]=tc[i][1];d[i*7+5]=QC[i][0];d[i*7+6]=QC[i][1]}
+   if(rd&&rd.r>0){gl.uniform2f(usz,rd.w,rd.h);gl.uniform1f(ur,rd.r);gl.uniform1f(usd,rd.sd)}else gl.uniform1f(ur,0);
    gl.bufferData(gl.ARRAY_BUFFER,d,gl.DYNAMIC_DRAW);
    if(img){let t=tx.get(img);if(!t){t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);tx.set(img,t)}
@@ -831,17 +832,17 @@ function baGL(W,H){
   done(){const e=gl.getExtension('WEBGL_lose_context');e&&e.loseContext()}}}
 const baRGB=h=>{const m=/^#([0-9a-f]{6})$/i.exec(h||'');if(!m)return[.99,.96,.91,1];const n=parseInt(m[1],16);return[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255,1]};
 /* one flat rectangle (x0..x1 along the leaf, full height) moved by CSS-style ops, then projected */
-function baItem(F,ops,x0,x1,h,fa,fb,shF,shB){
+function baItem(F,ops,x0,x1,h,fa,fb,shF,shB,rr){
  const loc=[[x0,-h/2],[x1,-h/2],[x1,h/2],[x0,h/2]],pr=loc.map(p=>{const q=baXf([p[0],p[1],0],ops),s=F.d/(F.d-q[2]);return[q[0]*s,q[1]*s,q[2]]});
  const P=pr.map(p=>F.post(p[0],p[1])),z=(pr[0][2]+pr[1][2]+pr[2][2]+pr[3][2])/4;
  let ar=0;for(let i=0;i<4;i++){const a=P[i],b=P[(i+1)%4];ar+=a[0]*b[1]-b[0]*a[1]}const fr=ar>0,f=fr?fa:fb,sh=fr?shF:shB;
- if(F.gl){const Wv=pr.map(p=>(F.d-p[2])/F.d),g=F.gl;
+ if(F.gl){const Wv=pr.map(p=>(F.d-p[2])/F.d),g=F.gl,R=rr===undefined?(F.rr||0):rr,rd={w:x1-x0,h,r:R,sd:x0<0?-1:1};
   return{z,draw(x){
    if(f.img){const iw=f.img.width,ih=f.img.height,u0=f.sx/iw,u1=(f.sx+f.sw)/iw,v0=f.sy/ih,v1=(f.sy+f.sh)/ih,a=fr?u0:u1,b=fr?u1:u0;
-    g.quad(P,Wv,[[a,v0],[b,v0],[b,v1],[a,v1]],f.img)}
-   else g.quad(P,Wv,[[0,0],[0,0],[0,0],[0,0]],null,baRGB(f.col));
-   if(sh>0.004)g.quad(P,Wv,[[0,0],[0,0],[0,0],[0,0]],null,[59/255,35/255,32/255,Math.min(1,sh)]);
-   g.quad(P,Wv,[[0,0],[0,0],[0,0],[0,0]],null,[70/255,45/255,38/255,.16],1)}}}
+    g.quad(P,Wv,[[a,v0],[b,v0],[b,v1],[a,v1]],f.img,null,0,rd)}
+   else g.quad(P,Wv,[[0,0],[0,0],[0,0],[0,0]],null,baRGB(f.col),0,rd);
+   if(sh>0.004)g.quad(P,Wv,[[0,0],[0,0],[0,0],[0,0]],null,[59/255,35/255,32/255,Math.min(1,sh)],0,rd);
+   if(!R)g.quad(P,Wv,[[0,0],[0,0],[0,0],[0,0]],null,[70/255,45/255,38/255,.16],1)}}}
  return{z,draw(x){
   if(f.img){x.fillStyle=f.under||'#fdf6e8';x.beginPath();x.moveTo(P[0][0],P[0][1]);for(let i=1;i<4;i++)x.lineTo(P[i][0],P[i][1]);x.closePath();x.fill();const N=10,M=2,I=f.img,tw=f.sw,th=f.sh,pt=(u,v)=>{const q=baXf([x0+(x1-x0)*u,(v-.5)*h,0],ops),s=F.d/(F.d-q[2]);return F.post(q[0]*s,q[1]*s)};
    const tp=(u,v)=>[f.sx+tw*(fr?u:1-u),f.sy+th*v];
@@ -864,18 +865,18 @@ function baFx(x,G,p,cover,spA){
  const m=K((p-.3)/.65),mv=.5-.5*Math.cos(Math.PI*m),tau=8*mv;
  const sU=G.s0+(1-G.s0)*mv,spX=W/2-.5*w*sU*(1-mv),spY=H/2;
  const ox=.5*w,oy=h/2;
- const F={gl:G.gl,d:2200*k,post:(X,Y)=>{let dx=X-ox,dy=Y-oy;dx*=sx;dy*=sy;const c=Math.cos(baR(rz)),s=Math.sin(baR(rz));const rx=dx*c-dy*s,ry=dx*s+dy*c;return[spX+sU*(rx+ox),spY+sU*(ry+oy+y*k)]}};
+ const F={gl:G.gl,rr:9*G.b,d:2200*k,post:(X,Y)=>{let dx=X-ox,dy=Y-oy;dx*=sx;dy*=sy;const c=Math.cos(baR(rz)),s=Math.sin(baR(rz));const rx=dx*c-dy*s,ry=dx*s+dy*c;return[spX+sU*(rx+ox),spY+sU*(ry+oy+y*k)]}};
  /* backdrop + shadow */
  x.fillStyle=G.bg;x.fillRect(0,0,W,H);
  {const t=K(sc),u=1-air*.15;x.save();x.globalAlpha=.7*(1-air*.55);x.fillStyle='rgba(30,15,10,.6)';x.filter='blur('+(9*k*sU)+'px)';
   x.beginPath();x.ellipse(spX+sU*w*.5*(1-t),spY+sU*(h*.5+h*.03),sU*w*(.5+.5*t)*.95*u,sU*h*.055*u,0,0,7);x.fill();x.restore()}
  {const o=K((sc-.85)/.15);if(o>0){x.save();x.globalAlpha=o;x.shadowColor='rgba(0,0,0,.3)';x.shadowBlur=22*G.b;x.shadowOffsetY=10*G.b;x.fillStyle=G.cc;x.beginPath();x.roundRect(W/2-w-17*G.b,H/2-h/2-7*G.b,2*w+34*G.b,h+19*G.b,12*G.b);x.fill();x.restore()}}
  const items=[];
- const leaf=(ops0,s,z,sk,lift,sway,fa,fb)=>{const a=tau+s*(180-2*tau),wv=Math.sin(Math.PI*K(s));
-  return baItem(F,[['ry',-a],['rx',sway*wv],['sy',-sk*wv],['tz',(z+lift*wv)*k]],0,w,h,fa,fb,s<.5?Math.min(.16,wv*.25):0,s>.5?Math.min(.14,wv*.2):0)};
+ const leaf=(ops0,s,z,sk,lift,sway,fa,fb,rr)=>{const a=tau+s*(180-2*tau),wv=Math.sin(Math.PI*K(s));
+  return baItem(F,[['ry',-a],['rx',sway*wv],['sy',-sk*wv],['tz',(z+lift*wv)*k]],0,w,h,fa,fb,s<.5?Math.min(.16,wv*.25):0,s>.5?Math.min(.14,wv*.2):0,rr)};
  /* right-hand base page (+ the dark block that hides it while closed) */
  const blk=1-K(sc*5);const baseR=baItem(F,[['ry',-tau]],0,w,h,baHalf(spA,1),{col:'#fdf6e8'},blk*.9,0);baseR.z=-1e3;items.push(baseR);
- items.push(leaf(0,sc,3.6,2,16,0,{img:cover,sx:0,sy:0,sw:cover.width,sh:cover.height,under:cover.under},{col:'#fdf6e8'}));
+ items.push(leaf(0,sc,3.6,2,16,0,{img:cover,sx:0,sy:0,sw:cover.width,sh:cover.height,under:cover.under},{col:'#fdf6e8'},0));
  for(let i=0;i<N;i++){const fb=i===N-1?baHalf(spA,0):{col:'#fdf6e8'};items.push(leaf(0,sp[i],3-i*.19,3+i*.12,10+i*.6,(i%2?-1:1)*(1.5+i*.15),{col:'#fdf6e8'},fb))}
  items.sort((a,b)=>a.z-b.z);
  if(F.gl)F.gl.clear();items.forEach(it=>it.draw(x));if(F.gl)x.drawImage(F.gl.canvas,0,0);
@@ -883,7 +884,7 @@ function baFx(x,G,p,cover,spA){
 /* a page turn, mirrors bkSet() */
 function baTurn(x,G,u,spA,spB,paper){
  const{W,H,w,h,k}=G,T=8,sh=Math.sin(Math.PI*u),a=T+u*(180-2*T),spX=W/2,spY=H/2;
- const F={gl:G.gl,d:4*w,post:(X,Y)=>[spX+X,spY+Y]};
+ const F={gl:G.gl,rr:9*G.b,d:4*w,post:(X,Y)=>[spX+X,spY+Y]};
  x.fillStyle=G.bg;x.fillRect(0,0,W,H);
  /* board and the stacks of pages that peek out at both sides */
  const b=G.b;x.save();x.shadowColor='rgba(0,0,0,.3)';x.shadowBlur=22*b;x.shadowOffsetY=10*b;x.fillStyle=G.cc;x.beginPath();x.roundRect(spX-w-17*b,spY-h/2-7*b,2*w+34*b,h+19*b,12*b);x.fill();x.restore();
@@ -924,7 +925,7 @@ async function exportAnim(){
  let sp=[],cover;
  const G={W,H,bg:'#83513e',cc:'#fad6d3'};G.gl=baGL(W,H);
  try{await preloadUp(nb);
-  const sw=Math.min(W-200,(H-190)*2*pa),w=sw/2,h=w/pa;Object.assign(G,{w,h,k:w/230,b:w/380,s0:.8});
+  const sw=Math.min(W-200,(H-250)*2*pa),w=sw/2,h=w/pa;Object.assign(G,{w,h,k:w/230,b:w/380,s0:.8});
   for(let i=0;i<n;i++){sp.push(spCanvas(nb,i,Math.round(sw*1.4)));await new Promise(q=>setTimeout(q,0))}
   cover=await baCover(nb,Math.round(w*1.6),Math.round(h*1.6))}catch(e){C.rec=0;if(G.gl)G.gl.done();toast('Gagal menyiapkan halaman');return}
  const cs=getComputedStyle(document.documentElement);G.bg=(cs.getPropertyValue('--st')||'#83513e').trim()||'#83513e';G.cc=(nb.cover&&!nb.cover.img&&nb.cover.bg&&nb.cover.bg[0])||(nb.c&&nb.c[0])||'#fad6d3';
