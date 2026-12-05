@@ -928,7 +928,7 @@ async function exportAnim(){
   const sw=Math.min(W-200,(H-250)*2*pa),w=sw/2,h=w/pa;Object.assign(G,{w,h,k:w/230,b:w/380,s0:.8});
   for(let i=0;i<n;i++){sp.push(spCanvas(nb,i,Math.round(sw*1.4)));await new Promise(q=>setTimeout(q,0))}
   cover=await baCover(nb,Math.round(w*1.6),Math.round(h*1.6))}catch(e){C.rec=0;if(G.gl)G.gl.done();toast('Gagal menyiapkan halaman');return}
- const cs=getComputedStyle(document.documentElement);G.bg=(cs.getPropertyValue('--st')||'#83513e').trim()||'#83513e';G.cc=(nb.cover&&!nb.cover.img&&nb.cover.bg&&nb.cover.bg[0])||(nb.c&&nb.c[0])||'#fad6d3';
+ const cs=getComputedStyle(document.documentElement);G.bg='#ffffff';G.cc=(nb.cover&&!nb.cover.img&&nb.cover.bg&&nb.cover.bg[0])||(nb.c&&nb.c[0])||'#fad6d3';
  const rec=new MediaRecorder(cv.captureStream(30),{mimeType:mt,videoBitsPerSecond:6e6}),ch=[],stopped=new Promise(q=>rec.onstop=q);
  rec.ondataavailable=e=>{if(e.data.size)ch.push(e.data)};
  const run=(d,f)=>new Promise(q=>{const t0=performance.now(),step=()=>{const t=Math.min(1,(performance.now()-t0)/d);f(t);t<1?requestAnimationFrame(step):q()};requestAnimationFrame(step)});
