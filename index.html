@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>HOBONICHI</title>
 <link rel="manifest" href="manifest.webmanifest?v=3">
-<meta name="theme-color" content="#e7ae75">
+<meta name="theme-color" content="#fbf0dc">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -459,7 +459,8 @@ function drawPaper(x,W,H,type,bg,k=1){
 const PALS=[["", "Fawn (asli)", ["#e7ae75", "#f6dfb3", "#fad6d3", "#f28aa1", "#83513e"], "#e7ae75"], ["m01", "Januari · Winter Blue", ["#376096", "#638bbc", "#c3d1ee", "#c7d6e9", "#82b5c6", "#e1f0f7"], "#638bbc"], ["m02", "Februari · Love Pink", ["#e4667c", "#f28fa3", "#fdd2d9", "#fdc5ce", "#fedfdd", "#ffeded"], "#e4667c"], ["m03", "Maret · Fresh Green", ["#59743f", "#88a261", "#cad4af", "#c9d7a4", "#e4ebcc", "#f0f3e0"], "#59743f"], ["m04", "April · Soft Purple", ["#8e65ab", "#ad8fcb", "#e0d0ed", "#dac4ea", "#e3cbef", "#f7edf8"], "#8e65ab"], ["m05", "Mei · Sunny Yellow", ["#ffd14a", "#fed967", "#fdefc2", "#ffecb4", "#fff2d0", "#fef7e7"], "#ab8c32"], ["m06", "Juni · Ocean Blue", ["#2e95b4", "#71bcd1", "#c1e3ef", "#a3e2e7", "#cdeef3", "#ebf6fa"], "#2e95b4"], ["m07", "Juli · Tropical Orange", ["#fe822c", "#ff9a56", "#fec59a", "#fecda5", "#fed9bc", "#feebdc"], "#d86e25"], ["m08", "Agustus · Sunset Pink", ["#f97970", "#fa9599", "#fec5b2", "#ffc3bb", "#fddbd1", "#fee6e2"], "#db6a63"], ["m09", "September · Earthy Brown", ["#734c2d", "#a56e47", "#dbb89a", "#e2c09d", "#f3dac4", "#fbede0"], "#a56e47"], ["m10", "Oktober · Autumn Orange", ["#e86725", "#e8923d", "#f5c08a", "#fac68d", "#fedeb8", "#fdf0df"], "#e86725"], ["m11", "November · Cozy Neutral", ["#917a6a", "#a78e7a", "#ccb9aa", "#e1bf9a", "#eedac2", "#f8ece0"], "#917a6a"], ["m12", "Desember · Holiday Red", ["#c42a32", "#d33c43", "#f48188", "#f58d8e", "#fec2c1", "#ffdddb"], "#d33c43"]];
 let ACC='#f28aa1';function accUpd(){try{ACC=getComputedStyle(document.documentElement).getPropertyValue('--ps').trim()||'#f28aa1'}catch(e){}}
 accUpd();try{matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>{accUpd();if(C&&$('#cv'))redraw()})}catch(e){}
-function palApply(k){const r=document.documentElement;if(k)r.setAttribute('data-pal',k);else r.removeAttribute('data-pal');try{k?localStorage.setItem('hbn.pal',k):localStorage.removeItem('hbn.pal')}catch(e){}const m=document.querySelector('meta[name=theme-color]');const p=PALS.find(x=>x[0]===k)||PALS[0];if(m)m.content=p[3];accUpd()}
+function palApply(k){const r=document.documentElement;if(k)r.setAttribute('data-pal',k);else r.removeAttribute('data-pal');try{k?localStorage.setItem('hbn.pal',k):localStorage.removeItem('hbn.pal')}catch(e){}const m=document.querySelector('meta[name=theme-color]');const p=PALS.find(x=>x[0]===k)||PALS[0];if(m)m.content=(getComputedStyle(r).getPropertyValue('--bg')||'#fbf0dc').trim();accUpd()}
+try{const _k=localStorage.getItem('hbn.pal');palApply(/^m\d\d$/.test(_k)?_k:'');matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>palApply(document.documentElement.getAttribute('data-pal')||''))}catch(e){}
 function meHTML(){return `<div class="me"><div class="bar"><div class="t"><h1>Me</h1><p class="sub">Penyimpanan &amp; cadangan ♡</p></div></div>
  <section class="mec"><h4>Warna Tema</h4><p class="sub">Pilih warna aplikasimu. Bisa diganti kapan saja.</p><div class="pls">${PALS.map(p=>`<button class="pl ${(document.documentElement.getAttribute('data-pal')||'')===p[0]?'on':''}" data-a="pal" data-v="${p[0]}"><i>${p[2].map(c=>`<u style="background:${c}"></u>`).join('')}</i>${p[1]}${p[0]==='m'+String(new Date().getMonth()+1).padStart(2,'0')?'<small>bulan ini</small>':''}</button>`).join('')}</div></section>
  <section class="mec"><h4>Penyimpanan</h4><p id="stor" class="sub">Menghitung…</p><p class="sub">Semua bukumu tersimpan di perangkat ini dan tetap bisa dipakai tanpa internet.</p></section>
@@ -870,7 +871,7 @@ function baFx(x,G,p,cover,spA){
  x.fillStyle=G.bg;x.fillRect(0,0,W,H);
  {const t=K(sc),u=1-air*.15;x.save();x.globalAlpha=.7*(1-air*.55);x.fillStyle='rgba(30,15,10,.6)';x.filter='blur('+(9*k*sU)+'px)';
   x.beginPath();x.ellipse(spX+sU*w*.5*(1-t),spY+sU*(h*.5+h*.03),sU*w*(.5+.5*t)*.95*u,sU*h*.055*u,0,0,7);x.fill();x.restore()}
- {const o=K((sc-.85)/.15);if(o>0){x.save();x.globalAlpha=o;x.shadowColor='rgba(0,0,0,.3)';x.shadowBlur=22*G.b;x.shadowOffsetY=10*G.b;x.fillStyle=G.cc;x.beginPath();x.roundRect(W/2-w-17*G.b,H/2-h/2-7*G.b,2*w+34*G.b,h+19*G.b,12*G.b);x.fill();x.restore()}}
+ {const o=K((sc-.85)/.15);if(o>0){x.save();x.globalAlpha=o;x.shadowColor='rgba(0,0,0,.3)';x.shadowBlur=22*G.b;x.shadowOffsetY=10*G.b;x.fillStyle='#fdf6e8';x.beginPath();x.roundRect(W/2-w,H/2-h/2,2*w,h,9*G.b);x.fill();x.restore()}}
  const items=[];
  const leaf=(ops0,s,z,sk,lift,sway,fa,fb,rr)=>{const a=tau+s*(180-2*tau),wv=Math.sin(Math.PI*K(s));
   return baItem(F,[['ry',-a],['rx',sway*wv],['sy',-sk*wv],['tz',(z+lift*wv)*k]],0,w,h,fa,fb,s<.5?Math.min(.16,wv*.25):0,s>.5?Math.min(.14,wv*.2):0,rr)};
@@ -887,7 +888,7 @@ function baTurn(x,G,u,spA,spB,paper){
  const F={gl:G.gl,rr:9*G.b,d:4*w,post:(X,Y)=>[spX+X,spY+Y]};
  x.fillStyle=G.bg;x.fillRect(0,0,W,H);
  /* board and the stacks of pages that peek out at both sides */
- const b=G.b;x.save();x.shadowColor='rgba(0,0,0,.3)';x.shadowBlur=22*b;x.shadowOffsetY=10*b;x.fillStyle=G.cc;x.beginPath();x.roundRect(spX-w-17*b,spY-h/2-7*b,2*w+34*b,h+19*b,12*b);x.fill();x.restore();
+ const b=G.b;x.save();x.shadowColor='rgba(0,0,0,.3)';x.shadowBlur=22*b;x.shadowOffsetY=10*b;x.fillStyle='#fdf6e8';x.beginPath();x.roundRect(spX-w,spY-h/2,2*w,h,9*b);x.fill();x.restore();
  for(let j=(G.pv||0);j>=1;j--){x.fillStyle=j%2?'#f1e8d8':'#e8dcc8';x.beginPath();x.roundRect(spX-w-j*16*b,spY-h/2+j*8*b,w+j*16*b,h-j*16*b,[6*b,0,0,6*b]);x.fill()}
  for(let j=(G.nx||0);j>=1;j--){x.fillStyle=j%2?'#f1e8d8':'#e8dcc8';x.beginPath();x.roundRect(spX,spY-h/2+j*8*b,w+j*16*b,h-j*16*b,[0,6*b,6*b,0]);x.fill()}
  const items=[];

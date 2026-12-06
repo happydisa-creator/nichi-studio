@@ -1,13 +1,14 @@
 {
  "name": "HOBONICHI",
  "short_name": "HOBONICHI",
+ "id": "./?app=hobonichi",
  "description": "Draw, journal, scrapbook, collage",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
  "orientation": "any",
  "background_color": "#fbf0dc",
- "theme_color": "#e7ae75",
+ "theme_color": "#fbf0dc",
  "icons": [
   {
    "src": "icon-192.png",
